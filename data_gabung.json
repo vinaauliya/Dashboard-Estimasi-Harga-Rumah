@@ -1,0 +1,42 @@
+{
+    "GrLivArea": {
+        "Nilai Minimum": 334.0,
+        "Nilai Maksimum": 5642.0
+    },
+    "TotalBsmtSF": {
+        "Nilai Minimum": 0.0,
+        "Nilai Maksimum": 6110.0
+    },
+    "GarageArea": {
+        "Nilai Minimum": 0.0,
+        "Nilai Maksimum": 1418.0
+    },
+    "BsmtFinSF1": {
+        "Nilai Minimum": 0.0,
+        "Nilai Maksimum": 5644.0
+    },
+    "LotArea": {
+        "Nilai Minimum": 1300.0,
+        "Nilai Maksimum": 215245.0
+    },
+    "1stFlrSF": {
+        "Nilai Minimum": 334.0,
+        "Nilai Maksimum": 4692.0
+    },
+    "OpenPorchSF": {
+        "Nilai Minimum": 0.0,
+        "Nilai Maksimum": 547.0
+    },
+    "MasVnrArea": {
+        "Nilai Minimum": 0.0,
+        "Nilai Maksimum": 1600.0
+    },
+    "BsmtUnfSF": {
+        "Nilai Minimum": 0.0,
+        "Nilai Maksimum": 2336.0
+    },
+    "LotFrontage": {
+        "Nilai Minimum": 21.0,
+        "Nilai Maksimum": 313.0
+    }
+}

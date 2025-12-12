@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Estimasi Harga Rumah BI</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    
+    <style>
+        /* Variabel CSS untuk kemudahan perubahan tema */
+        :root {
+            --primary-color: #007bff; /* Biru BI/Dasar */
+            --success-color: #28a745; /* Hijau (Hasil Prediksi Utama) */
+            --whatif-color: #ffc107; /* Kuning (What-If) */
+            --dark-color: #1f2021; /* Teks gelap */
+            --background-page: #ffffff; /* Latar belakang halaman yang lebih lembut */
+            --secondary-bg: #ffffff; /* Latar belakang Card */
+            --hover-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        body { 
+            background-color: var(--background-page);
+            font-family: 'Inter', sans-serif;
+            color: var(--dark-color);
+        }
+        
+        .container { 
+            max-width: 1700px; 
+            margin-top: 40px; 
+            margin-bottom: 40px;
+        }
+        
+        /* Gaya Card Umum */
+        .card {
+            border: none; /* Hilangkan border Bootstrap default */
+            border-radius: 12px; /* Sudut lebih membulat */
+            overflow: hidden;
+            transition: all 0.3s ease-in-out;
+            background-color: var(--secondary-bg);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+        
+        .card:hover {
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Penyesuaian Header Card */
+        .card-header-primary, .card-header-success, .card-header-dark, .card-header-warning, .card-header-info {
+            padding: 15px 20px;
+            font-weight: 600;
+            border-bottom: none;
+        }
+        .card-header-primary { background-color: var(--primary-color); color: white; }
+        .card-header-success { background-color: var(--success-color); color: white; }
+        .card-header-dark { background-color: var(--dark-color); color: white; }
+        .card-header-warning { 
+            background-color: var(--whatif-color); 
+            color: var(--dark-color); 
+            border-bottom: 2px solid #e0ac00;
+        }
+        .card-header-info { background-color: #0dcaf0; color: white; } /* Bootstrap info default */
+
+        /* Styling Hasil Estimasi Utama */
+        .card-price-result {
+            background-color: #e9f7ee; /* Latar belakang hijau muda */
+            border-radius: 10px;
+            padding: 20px 0;
+            margin-bottom: 20px;
+            border: 3px solid var(--success-color);
+        }
+        
+        .card-price { 
+            font-size: 3.8em;
+            font-weight: 900; 
+            color: var(--success-color); 
+            margin: 0;
+            line-height: 1;
+        }
+        
+        /* Styling What-If Result */
+        .card-whatif-result {
+            background-color: #fffde7; /* Latar belakang kuning muda */
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 3px solid var(--whatif-color);
+        }
+
+        .card-whatif-price { 
+            font-size: 3em; 
+            font-weight: 800; 
+            color: var(--whatif-color); 
+            margin: 0;
+            line-height: 1;
+        }
+        
+        /* Utilitas Tampilan */
+        .hidden-content { 
+            display: none !important;
+        }
+        
+        /* Penyesuaian Form/Label */
+        .form-label.small {
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        /* Gaya Tabel */
+        .table-responsive-sm {
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header class="row g-4 mb-5">
+        <div class="col-12">
+            <h1 class="text-center fw-bold">Dashboard BI: Estimasi Harga Properti Residensial</h1>
+            <p class="lead text-center text-muted">Aplikasi prediktif menggunakan Model Regresi Linier dan LightGBM untuk analisis harga</p>
+        </div>
+    </header>
+    
+    <div class="row g-4">
+        
+        <div class="col-lg-4">
+            <div class="card shadow h-100">
+                <div class="card-header card-header-primary">
+                    <h2 class="fs-5 m-0"><i class="bi bi-pencil-square me-2"></i>Masukan Spesifikasi Rumah (Base Input)</h2>
+                </div>
+                <div class="card-body">
+                    <form id="predictionForm" aria-label="Formulir Masukan Spesifikasi Rumah">
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="GrLivArea" class="form-label small">Luas Ruang Hidup (GrLivArea) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="GrLivArea" name="GrLivArea" required min="0" placeholder="e.g. 1500"  aria-describedby="GrLivAreaHelp">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="LotArea" class="form-label small">Ukuran Tanah (LotArea) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="LotArea" name="LotArea" required min="0" placeholder="e.g. 8450" >
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="TotalBsmtSF" class="form-label small">Total Basement (TotalBsmtSF) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="TotalBsmtSF" name="TotalBsmtSF" required min="0" placeholder="e.g. 1000" >
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="1stFlrSF" class="form-label small">Luas Lantai Pertama (1stFlrSF) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="1stFlrSF" name="1stFlrSF" required min="0" placeholder="e.g. 1100" >
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="BsmtFinSF1" class="form-label small">Basement Jadi Tipe 1 (BsmtFinSF1) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="BsmtFinSF1" name="BsmtFinSF1" required min="0" placeholder="e.g. 300" >
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="BsmtUnfSF" class="form-label small">Basement Belum Selesai (BsmtUnfSF) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="BsmtUnfSF" name="BsmtUnfSF" required min="0" placeholder="e.g. 700" >
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="GarageArea" class="form-label small">Luas Garasi (GarageArea) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="GarageArea" name="GarageArea" required min="0" placeholder="e.g. 450" >
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="OpenPorchSF" class="form-label small">Luas Teras Terbuka (OpenPorchSF) <span class="text-muted fw-bold">(sq ft)</span></label>
+                                <input type="number" class="form-control" id="OpenPorchSF" name="OpenPorchSF" required min="0" placeholder="e.g. 50" >
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="MasVnrArea" class="form-label small">Luas Pelapis Bata (MasVnrArea) <span class="text-muted fw-bold">(sq ft)</span></span/></label>
+                                <input type="number" class="form-control" id="MasVnrArea" name="MasVnrArea" required min="0" placeholder="e.g. 100" > 
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="LotFrontage" class="form-label small">Lebar Jalan Depan (LotFrontage) <span class="text-muted fw-bold">(Linear feet)</span></label>
+                                <input type="number" class="form-control" id="LotFrontage" name="LotFrontage" required min="0" placeholder="e.g. 65" >
+                            </div>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-success btn-lg w-100 mt-4"><i class="bi bi-calculator me-2"></i>Hitung Estimasi</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3">
+            <div class="row g-4">
+                <div class="col-12">
+                    <div class="card shadow h-100">
+                        <div class="card-header card-header-success">
+                            <h2 class="fs-5 m-0"></i>Hasil Estimasi Harga Rumah</h2>
+                        </div>
+                        <div class="card-body text-center">
+                            
+                            <p id="initialResultText" class="text-muted">Klik Hitung Estimasi untuk melihat hasil</p>
+                            
+                            <div id="loadingIndicator" class="hidden-content text-center" aria-live="polite">
+                                <div class="spinner-border text-success" role="status">
+                                    <span class="visually-hidden">Loading...</span>
+                                </div>
+                                <p class="text-success mt-2 fw-bold">Sedang Menghitung Estimasi Harga...</p>
+                            </div>
+
+                            <div id="predictionResultContent" class="hidden-content">
+                                <h6 class="text-muted small">ESTIMASI MODEL TERBAIK (LightGBM):</h6>
+                                <div class="card-price-result">
+                                    <p id="lgbmPrice" class="card-price" aria-label="Harga Estimasi LightGBM">$ 0</p>
+                                </div>
+                                <p id="linRegPrice" class="card-text text-secondary small">Regresi Linier: --</p>
+                                <small class="text-info d-block mt-3 fw-bold" id="modelNote"></small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12">
+                    <div class="card shadow h-100">
+                        <div class="card-header bg-secondary text-white p-3">
+                            <h2 class="fs-6 m-0"><i class="bi bi-bar-chart-fill me-2"></i>Evaluasi Kinerja Model Prediksi</h2>
+                        </div>
+                        <div class="card-body">
+                            <div class="row mb-3 pb-3 border-bottom">
+                                <div class="col-12">
+                                    <h5 class="fw-bold text-success">LightGBM Performance</h5>
+                                    <p class="mb-1">Rata-rata Selisih Harga Absolut (MAE): <strong id="lgbm_avg_diff">...</strong></p>
+                                    <p class="mb-0">Rata-rata % Kesalahan Absolut: <strong id="lgbm_avg_percent_error">...</strong></p>
+                                </div>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-12">
+                                    <h5 class="fw-bold text-primary">Linear Regression Performance</h5>
+                                    <p class="mb-1">Rata-rata Selisih Harga Absolut (MAE): <strong id="lin_avg_diff">...</strong></p>
+                                    <p class="mb-0">Rata-rata % Kesalahan Absolut: <strong id="lin_avg_percent_error">...</strong></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-5">
+            <div class="row g-4">
+                
+                <div class="col-12">
+                    <!--div class="card shadow">
+                        <div class="card-header card-header-dark">
+                            <h2 class="fs-5 m-0"><i class="bi bi-graph-up me-2"></i>Prioritas 10 Fitur Terpenting</h2>
+                        </div>
+                        <div class="card-body">
+                            {{ bokeh_div_importance | safe }} 
+                            <p class="text-muted small mt-2">Menunjukkan seberapa besar kontribusi fitur terhadap prediksi harga.</p>
+                        </div>
+                    </div-->
+                    <div class="card shadow h-100">
+                        <div class="card-header">
+                            <h5 class="mb-0">Interpretasi Model (SHAP)</h5>
+                            <p id="initialResultText" class="text-muted">SHAP Plot akan ditampilkan setelah Anda menekan tombol 'Hitung Estimasi' untuk menganalisis kontribusi fitur.</p>
+                        </div>
+                        <div class="card-body">
+                            <p>Nilai Dasar Model (Rata-rata Prediksi): <span id="base_value_text"></span></p>
+                            <div id="shap_plot_container">
+                                </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+    
+    <div class="row g-4 mt-4">
+        <div class="col-4">
+                    <div class="card shadow h-100">
+                        <div class="card-header card-header-warning">
+                            <h2 class="fs-5 m-0"><i class="bi bi-lightbulb-fill me-2"></i>Analisis Skenario (*What-If*)</h2>
+                            <small class="text-dark fw-bold">Pilih satu fitur, ganti nilainya, dan klik simulasikan.</small>
+                        </div>
+                        <div class="card-body">
+                            <form id="whatifForm" aria-label="Formulir What-If Analysis">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label for="whatifFeature" class="form-label small">Pilih Fitur yang Akan Diubah</label>
+                                        <select class="form-select" id="whatifFeature" name="whatifFeature" required aria-label="Fitur untuk What-If">
+                                            <option value="" disabled selected>-- Pilih Fitur --</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label for="whatifValue" class="form-label small">Masukkan Nilai Baru</label>
+                                        <input type="number" class="form-control" id="whatifValue" name="whatifValue" required min="0" placeholder="Nilai baru">
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-warning w-100 mt-2 fw-bold"><i class="bi bi-play-circle me-2"></i>Simulasikan What-If</button>
+                            </form>
+
+                            <div class="text-center">
+                                <h6 class="text-muted fw-bold mt-4 mb-2">ESTIMASI HARGA (Hasil Simulasi)</h6>
+                                <div class="card-whatif-result">
+                                    <p id="whatif_price" class="card-whatif-price" aria-label="Harga Hasil Simulasi What-If">$ N/A</p>
+                                    <small class="text-muted d-block" id="whatif_change_note">Pilih fitur dan klik simulasikan.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+        </div>
+                <div class="col-lg-4">
+            <div class="card shadow h-100">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Simulasi Dampak Fitur (Feature Impact Curve)</h6>
+                </div>
+                <div class="card-body">
+                    <button id="showImpactCurve" class="btn btn-info btn-block mb-3">Tampilkan Kurva Dampak Fitur</button>
+                    
+                    <div id="impact_curve_container" style="min-height: 400px;">
+                        <p class="text-center text-muted">Pilih fitur di 'Simulasi What-If' dan klik 'Tampilkan Kurva Dampak'.</p>
+                    </div>
+                </div>
+            </div>
+            <!--div id="comparison_plot_div" style="height: 350px;">
+                {{ bokeh_div_residual | safe }} 
+            </div-->
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow h-100">
+                <div class="card-header card-header-info">
+                    <h2 class="fs-5 m-0"><i class="bi bi-rocket-takeoff-fill me-2"></i>Rekomendasi Peningkatan Harga</h2>
+                    <small>Potensi peningkatan harga properti dari fitur-fitur terpenting.</small>
+                </div>
+                <div class="card-body table-responsive-sm">
+                    <p id="initialRecommendationText" class="text-muted text-center">Rekomendasi akan muncul setelah simulasi What-If dijalankan.</p>
+                    <table class="table table-sm table-striped caption-top" id="recommendation_table">
+                        <caption>Rekomendasi Berdasarkan Skenario What-If Terakhir</caption>
+                        <thead class="table-light">
+                            <tr>
+                                <th>Fitur</th>
+                                <th>Perubahan</th>
+                                <th>Kenaikan ($)</th>
+                                <th>Kenaikan (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+</div>
+    </div>
+</div>
+
+<script src="https://cdn.bokeh.org/bokeh/release/bokeh-3.8.1.min.js"></script>
+{{ bokeh_script | safe }}
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+
+<script type="text/javascript">
+    
+
+    // --- FUNGSI PEMBANTU (TETAP) ---
+    // Fungsi pembantu untuk mencari ColumnDataSource di BokehJS
+    // (Fungsi ini tetap ada untuk plot 'importance', namun tidak lagi digunakan untuk comparison/scatter)
+    function getBokehSource(name) {
+        if (typeof Bokeh !== 'undefined' && Bokeh.documents.length > 0) {
+            for (const doc of Bokeh.documents) {
+                const source = doc.get_model_by_name(name);
+                if (source) return source;
+            }
+        }
+        return null;
+    }
+    // --- FUNGSI UTAMA UNTUK MENGUPDATE MARKER (DIBUNGKUS DALAM JEDA) ---
+    function safeUpdateResidualPlotMarker(pricePrediction, localResidual) {
+        // Memberikan waktu jeda singkat untuk Bokeh selesai me-render plot SHAP dan Residual baru
+        setTimeout(() => {
+            safeupdateResidualPlotMarker(pricePrediction, localResidual);
+        }, 200); // Jeda 200ms
+    }
+
+    // --- FUNGSI PLOT YANG DIHILANGKAN/DIKOSONGKAN ---
+    // Fungsi updateComparisonPlot Dihilangkan/Dikosongkan
+    function updateComparisonPlot(basePrice, whatIfPrice) {
+        // console.log("Plot Perbandingan diabaikan.");
+    }
+
+    // Fungsi updateScatterMarker Dihilangkan/Dikosongkan
+    function updateScatterMarker(xValue, yValue, label = 'Estimasi') {
+        // console.log("Scatter Plot diabaikan.");
+    }
+    
+    // Fungsi untuk menanamkan plot BokehJS
+    function embed_document(plotJson, elementId) {
+        if (plotJson && plotJson.length > 0) {
+            try {
+                // HANYA TANAMKAN PLOT YANG TIDAK DIHILANGKAN (IMPORTANCE PLOT)
+                if (elementId !== 'comparison_plot_div' && elementId !== 'scatter_plot_div') {
+                    const item = JSON.parse(plotJson);
+                    Bokeh.embed.embed_item(item, elementId); 
+                }
+            } catch (e) {
+                console.error("Gagal menanamkan plot", elementId, e);
+            }
+        }
+    }
+
+
+    // Fungsi pembantu untuk memformat nilai mata uang (Dolar) (TETAP)
+    function formatCurrency(number, includeSign = true, round = true) {
+        if (typeof number === 'string' && (number === 'N/A' || number.toLowerCase().includes('n/a'))) {
+            return includeSign ? "$ N/A" : "N/A";
+        }
+        
+        let cleanNumber = (typeof number === 'string') ? parseFloat(number.replace(/[$,\s]/g, '')) : number;
+
+        if (typeof cleanNumber !== 'number' || isNaN(cleanNumber) || !isFinite(cleanNumber)) {
+            return includeSign ? "$ N/A" : "N/A";
+        }
+        
+        const value = round ? Math.round(cleanNumber) : cleanNumber; 
+        
+        const formatter = new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: 'USD',
+            minimumFractionDigits: round ? 0 : 2, 
+            maximumFractionDigits: round ? 0 : 2,
+        });
+        
+        let formatted = formatter.format(value); 
+        
+        if (!includeSign) {
+            formatted = formatted.replace('$', '').trim();
+        }
+
+        return formatted;
+    }
+
+    // Daftar fitur dari form statis (TETAP)
+    const featureList = [
+        "GrLivArea", "TotalBsmtSF", "GarageArea", "BsmtFinSF1",
+        "LotArea", "1stFlrSF", "OpenPorchSF", "MasVnrArea",
+        "BsmtUnfSF", "LotFrontage"
+    ];
+    
+    // Inisialisasi daftar nilai fitur saat ini (TETAP)
+    let currentFeatureValues = {};
+    
+    // --- FUNGSI BARU: Mengosongkan Data Plot Bokeh ---
+    function resetBokehPlots(basePriceMarkerInitial = 0) {
+        // 1. Reset Plot Perbandingan (Comparison Plot) - Dihilangkan/Dikosongkan
+        // updateComparisonPlot(0, 0); 
+        
+        // 2. Reset Marker Scatter Plot - Dihilangkan/Dikosongkan
+        // const grLivAreaInitial = currentFeatureValues['GrLivArea'] || 0;
+        // updateScatterMarker(grLivAreaInitial, basePriceMarkerInitial, 'Estimasi Awal');
+        
+        console.log("INITIAL RESET: Plots Comparison/Scatter diabaikan.");
+    }
+    // --- FUNGSI UTAMA BARU: Update Dashboard (Menggunakan SHAP Plots) ---
+        // Fungsi ini dipanggil dari AJAX success callback
+        function updateDashboard(response, lgbmPriceValue) {
+            
+            
+            // 2. Update Plot SHAP dan Base Value
+            updateShapPlots(response);
+        }
+
+
+    $(document).ready(function() {
+
+        // Di dalam $(document).ready(function() { ... });
+
+        // --- FUNGSI BARU: Update Kurva Dampak ---
+        $('#showImpactCurve').click(function(e) {
+            e.preventDefault();
+            const selectedFeature = $('#whatifFeature').val();
+            
+            if (!selectedFeature) {
+                alert("Mohon pilih fitur untuk simulasi.");
+                return;
+            }
+            
+            // Tampilkan loading
+            $('#impact_curve_container').html('<div class="text-center"><i class="fas fa-spinner fa-spin"></i> Memuat Kurva Dampak...</div>');
+
+            // Kumpulkan input dari form statis untuk menjadi basis data
+            const baseFormData = new URLSearchParams(currentFeatureValues);
+            // Tambahkan fitur yang ingin disimulasikan
+            baseFormData.append('whatifFeature', selectedFeature);
+            
+            $.ajax({
+                type: 'POST',
+                url: '/simulate_feature_impact', // Panggil endpoint baru
+                data: baseFormData.toString(),
+                dataType: 'json',
+                success: function(response) {
+                    if (response.error) {
+                        $('#impact_curve_container').html('<p class="text-danger">Error Simulasi Kurva: ' + response.error + '</p>');
+                        return;
+                    }
+                    
+                    // Embed plot Bokeh
+                    const container = $('#impact_curve_container');
+                    container.empty();
+                    
+                    if (response.bokeh_div && response.bokeh_script) {
+                        try {
+                            container.append(response.bokeh_div);
+                            // Evaluasi script Bokeh yang dikirim dari server
+                            let bokehScript = response.bokeh_script.replace(/<script[^>]*>/, '').replace(/<\/script>/, '');
+
+                            setTimeout(function() {
+                                try {
+                                    eval(bokehScript);
+                                    console.log("Kurva Dampak berhasil dimuat.");
+                                } catch (evalError) {
+                                    console.error("Gagal menjalankan script Kurva Dampak:", evalError);
+                                }
+                            }, 50);
+
+                        } catch (e) {
+                            console.error("Gagal eksekusi script Kurva Dampak Bokeh:", e);
+                        }
+                    }
+                },
+                error: function(xhr, status, error) {
+                    $('#impact_curve_container').html('<p class="text-danger">Gagal menghubungi server simulasi. (Error Status: ' + status + ')</p>');
+                }
+            });
+        });
+        // ... (lanjutan kode JavaScript)
+
+
+        // --- FUNGSI BARU: Update Plot SHAP (Solusi 2) ---
+        // Fungsi ini secara khusus menangani pembaruan div dan eksekusi script Bokeh
+        // untuk Plot SHAP dan Residual, mengatasi Uncaught SyntaxError.
+        function updateShapPlots(response) {
+            console.log("Memulai pembaruan plot SHAP dan Residual...");
+
+            // 1. UPDATE NILAI DASAR SHAP (Base Value)
+            // Pastikan ID ini ada di HTML Anda
+            $('#base_value_text').text(response.base_value_shap || "$ N/A");
+            
+            // --- PENANGANAN PLOT SHAP (SHAP Waterfall) ---
+            const shapContainerId = '#shap_plot_container'; // Pastikan ID ini benar di HTML Anda
+            const shapContainer = $(shapContainerId);
+            
+            // Hapus script Bokeh lama dari DOM untuk menghindari duplikasi ID dan SyntaxError
+            // Kita menargetkan script yang ditambahkan oleh fungsi sebelumnya.
+            $('#script-shap-placeholder').remove(); 
+            
+            // Hapus konten DIV lama (menghapus plot lama)
+            shapContainer.empty(); 
+
+            if (response.bokeh_div_shap && response.bokeh_script_shap) {
+                try {
+                    shapContainer.append(response.bokeh_div_shap);
+                    
+                    let bokehScript = response.bokeh_script_shap;
+
+                    if (bokehScript.startsWith('<script')) {
+                        bokehScript = bokehScript.replace(/<script[^>]*>/, '').replace(/<\/script>/, '');
+                    }
+
+                    setTimeout(function() {
+                        try {
+                            eval(bokehScript); 
+                            console.log("Plot SHAP berhasil dieksekusi melalui eval.");
+                        } catch (evalError) {
+                            console.error("Gagal menjalankan script SHAP menggunakan eval:", evalError);
+                        }
+                    }, 50); 
+
+                } catch (e) {
+                    console.error("Gagal eksekusi script SHAP Bokeh:", e);
+                    shapContainer.html('<p class="text-danger">Gagal membuat plot SHAP. (Error Script)</p>');
+                }
+            } else {
+                shapContainer.html('<p class="text-danger">Gagal membuat plot SHAP. Periksa log server.</p>');
+            }
+            
+            shapContainer.append(response.bokeh_div_shap);
+
+            // 2. Eksekusi script Bokeh secara langsung
+            // Ubah langkah penambahan script menjadi eksekusi langsung:
+            try {
+                // Jalankan kode JavaScript yang berisi skrip Bokeh
+                eval(response.bokeh_script_shap); 
+                console.log("Plot SHAP berhasil dieksekusi melalui eval.");
+            } catch (evalError) {
+                console.error("Gagal menjalankan script SHAP menggunakan eval:", evalError);
+            }
+            // ... (Kode Pembersihan dan Tambah DIV ke shapContainer sudah ada) ...
+
+            // 1. Tambahkan div HTML plot SHAP baru
+            shapContainer.append(response.bokeh_div_shap);
+
+            // 2. Gunakan setTimeout untuk menunggu Bokeh siap dan kemudian jalankan script
+            setTimeout(function() {
+                try {
+                    // Eksekusi skrip Bokeh secara langsung
+                    eval(response.bokeh_script_shap); 
+                    console.log("Plot SHAP berhasil dieksekusi melalui eval + timeout.");
+                } catch (evalError) {
+                    console.error("Gagal menjalankan script SHAP menggunakan eval:", evalError);
+                }
+            }, 500); // Tunda eksekusi selama 500ms (1/2 detik)
+
+            // ...
+
+            // 2. Hapus script Bokeh lama yang mungkin masih ada
+            const oldScript = document.getElementById('script-shap-placeholder');
+            if (oldScript) {
+                oldScript.remove();
+            }
+            
+            if (response.bokeh_div_shap && response.bokeh_script_shap) {
+                try {
+                    // 1. Tambahkan div HTML plot SHAP baru
+                    shapContainer.append(response.bokeh_div_shap);
+                    
+                    // 2. Eksekusi script Bokeh untuk merender plot di div baru
+                    const scriptElement = document.createElement('script');
+                    scriptElement.innerHTML = response.bokeh_script_shap;
+                    scriptElement.id = 'script-shap-placeholder'; // Beri ID agar bisa dihapus di pembaruan berikutnya
+                    //document.body.appendChild(scriptElement);
+                    // Tambahkan script ke container yang sama
+                    shapContainer.append(scriptElement);
+
+                    console.log("Plot SHAP berhasil diperbarui.");
+                    
+                } catch (e) {
+                    console.error("Gagal eksekusi script SHAP Bokeh:", e);
+                    shapContainer.html('<p class="text-danger">Gagal membuat plot SHAP. (Error Script)</p>');
+                }
+            } else {
+                // Tampilkan placeholder jika respons SHAP kosong (meskipun ada error)
+                shapContainer.html(response.bokeh_div_shap || '<p class="text-danger">Gagal membuat plot SHAP. Periksa log server.</p>');
+            }
+            
+            // --- PENANGANAN PLOT RESIDUAL ---
+            // (Tambahan, jika Anda ingin plot Residual juga diperbarui penuh)
+            const residualContainerId = '#residual_plot_container'; // Ganti dengan ID Residual Plot Anda
+            const residualContainer = $(residualContainerId);
+            $('#script-residual-placeholder').remove(); // Hapus script lama
+            residualContainer.empty();
+            
+            if (response.bokeh_div_residual && response.bokeh_script_residual) {
+                try {
+                    residualContainer.append(response.bokeh_div_residual);
+                    
+                    const scriptResidual = document.createElement('script');
+                    scriptResidual.innerHTML = response.bokeh_script_residual;
+                    scriptResidual.id = 'script-residual-placeholder';
+                    document.body.appendChild(scriptResidual);
+
+                } catch (e) {
+                    console.error("Gagal eksekusi script Residual Bokeh:", e);
+                }
+            }
+        }
+
+
+        // --- Jeda Waktu Utama (TETAP) ---
+    setTimeout(function() {
+        console.log("Memulai embedding Bokeh plots dengan delay 500ms...");
+        
+        // --- TAMBAHKAN JEDA KEDUA (TETAP) ---
+        setTimeout(function() {
+            console.log("Embedding selesai. Menginisialisasi fitur dan mereset plot.");
+
+            initializeFeatureValues();
+            
+            const initialBasePriceString = '{{ default_base_price | safe }}';
+            const initialBasePrice = parseFloat(initialBasePriceString.replace(/[$,\s]/g, '')) || 0;
+
+            resetBokehPlots(initialBasePrice);
+            
+        }, 200); 
+        
+    }, 50); 
+    // ... (Fungsi initializeFeatureValues dan logic sinkronisasi form TETAP) ...
+        
+        // --- INISIALISASI FITUR WHAT-IF & currentFeatureValues (TETAP) ---
+        function initializeFeatureValues() {
+            const select = $('#whatifFeature');
+            featureList.forEach(feature => {
+                select.append(`<option value="${feature}">${feature}</option>`);
+                currentFeatureValues[feature] = parseFloat($(`#${feature}`).val()) || 0;
+            });
+            const initialFeature = 'GrLivArea';
+            $('#whatifFeature').val(initialFeature);
+            $('#whatifValue').val(currentFeatureValues[initialFeature]);
+            console.log("INITIAL: currentFeatureValues terinisialisasi:", currentFeatureValues);
+        }
+        
+        // --- Update currentFeatureValues & Sinkronkan Nilai Input Saat Form Statis Berubah (TETAP) ---
+        $('#predictionForm').on('input', 'input', function() {
+            const featureName = $(this).attr('name');
+            const newValue = parseFloat($(this).val()); 
+            
+            if (currentFeatureValues.hasOwnProperty(featureName)) {
+                currentFeatureValues[featureName] = isNaN(newValue) ? 0 : newValue;
+            }
+            
+            if ($('#whatifFeature').val() === featureName) {
+                $('#whatifValue').val($(this).val());
+            }
+            
+            $('#whatif_price').text("$ N/A");
+            $('#whatif_change_note').text("Pilih fitur dan klik simulasikan.");
+            $('#recommendation_table tbody').empty();
+            $('#initialRecommendationText').removeClass('hidden-content');
+        });
+        
+        // --- Sinkronkan input What-If saat fitur dipilih (TETAP) ---
+        $('#whatifFeature').change(function() {
+            const selectedFeature = $(this).val();
+            $('#whatifValue').val(currentFeatureValues[selectedFeature]);
+        });
+        
+        // =================================================================================
+        // --- LOGIC FORM PREDIKSI STATIS (/predict) ---
+        // =================================================================================
+        $('#predictionForm').submit(function(e) {
+            e.preventDefault(); 
+            
+            if (!this.checkValidity()) {
+                alert("Mohon isi semua kolom dengan angka positif yang valid.");
+                return;
+            }
+            
+            // Tampilan Loading (TETAP)
+            $('#initialResultText, #initialMetricsText, #predictionResultContent, #metricsContent, #performanceMetricsContent').addClass('hidden-content');
+            $('#loadingIndicator').removeClass('hidden-content'); 
+            
+            const formData = new URLSearchParams(currentFeatureValues).toString();
+            
+            $.ajax({
+                type: 'POST',
+                url: '/predict',
+                data: formData,
+                dataType: 'json',
+                success: function(response) {
+                    
+                    $('#loadingIndicator').addClass('hidden-content');
+
+                    if (response.error) {
+                        alert("Error Prediksi: " + response.error);
+                        $('#initialResultText, #initialMetricsText').removeClass('hidden-content');
+                        // resetBokehPlots(parseFloat(response.lgbm_price.replace(/[$,\s]/g, '')) || 0); // Dihilangkan
+                        return;
+                    }
+                    
+                    $('#predictionResultContent, #metricsContent, #performanceMetricsContent').removeClass('hidden-content');
+                    
+                    // --- Ambil Harga dan Konversi (TETAP) ---
+                    const lgbmPriceString = response.lgbm_price;
+                    const lgbmPriceValue = parseFloat(lgbmPriceString.replace(/[$,\s]/g, '')) || 0; 
+                    const linRegPriceString = response.lin_reg_price;
+                    const grLivAreaValue = currentFeatureValues['GrLivArea']; 
+                    
+                    console.log("PREDICT SUCCESS: Base Price (LGBM) = ", lgbmPriceValue);
+                    
+                    // --- Update UI Hasil Prediksi (TETAP) ---
+                    $('#lgbmPrice').text(lgbmPriceString);
+                    $('#linRegPrice').text("Regresi Linier: " + linRegPriceString);
+                    $('#bestModelName').text(response.best_model_name);
+                    
+                    // --- Update Metrik Evaluasi Statis (TETAP) ---
+                    let metricsHtml = '';
+                    const metricsData = response.model_evaluation || {};
+                    $.each(metricsData, function(model, metrics) {
+                        metricsHtml += `
+                            <tr>
+                                <td><strong>${model}</strong></td>
+                                <td>${metrics.R2 ? metrics.R2.toFixed(4) : 'N/A'}</td>
+                                <td>${formatCurrency(metrics.RMSE)}</td> 
+                                <td>${formatCurrency(metrics.MAE)}</td>
+                            </tr>
+                        `;
+                    });
+                    $('#metricsTableBody').html(metricsHtml);
+                    
+                    // --- Update Metrik Kinerja Dinamis (TETAP) ---
+                    const perfMetrics = response.sample_evaluation || {}; 
+                    $('#lgbm_avg_diff').text((perfMetrics.LightGBM || {}).average_diff || 'N/A');
+                    $('#lgbm_avg_percent_error').text((perfMetrics.LightGBM || {}).average_percent_error || 'N/A');
+                    $('#lin_avg_diff').text((perfMetrics['Linear Regression'] || {}).average_diff || 'N/A');
+                    $('#lin_avg_percent_error').text((perfMetrics['Linear Regression'] || {}).average_percent_error || 'N/A');
+                    $('#sample_count_note').text(`Dihitung berdasarkan ${perfMetrics.LightGBM.count || 0} sampel historis terdekat.`);
+                    
+                    // Reset What-If UI (TETAP)
+                    $('#whatif_price').text("$ N/A");
+                    $('#whatif_change_note').text("Pilih fitur dan klik simulasikan.");
+                    $('#recommendation_table tbody').empty();
+                    $('#initialRecommendationText').removeClass('hidden-content');
+                    
+                    //safeUpdateResidualPlotMarker(lgbmPriceValue,); 
+                    updateShapPlots(response);
+                },
+                error: function(xhr, status, error) {
+                    $('#loadingIndicator').addClass('hidden-content'); 
+                    alert("Terjadi kesalahan saat menghubungi server. Pastikan server Flask berjalan.");
+                    console.error("AJAX Error /predict:", error, xhr.responseText);
+                    $('#initialResultText, #initialMetricsText').removeClass('hidden-content');
+                    // resetBokehPlots(); // Dihilangkan
+                }
+            });
+        });
+        
+        // =================================================================================
+        // --- LOGIC WHAT-IF DINAMIS (/predict_whatif) ---
+        // =================================================================================
+        $('#whatifForm').submit(function(e) {
+            e.preventDefault();
+            
+            const selectedFeature = $('#whatifFeature').val();
+            const whatifNewValue = parseFloat($('#whatifValue').val());
+            
+            if (!selectedFeature || isNaN(whatifNewValue) || whatifNewValue < 0) {
+                alert("Mohon pilih fitur dan masukkan nilai baru yang valid (angka positif atau nol).");
+                return;
+            }
+            
+            // Menggabungkan currentFeatureValues (TETAP)
+            const whatIfData = { ...currentFeatureValues, whatifFeature: selectedFeature, whatifValue: whatifNewValue };
+            const formData = new URLSearchParams(whatIfData).toString();
+            
+            // Tampilan Loading (TETAP)
+            $('#whatif_price').text("...Memproses...");
+            $('#whatif_change_note').text("Sedang menghitung simulasi...");
+            $('#initialRecommendationText').addClass('hidden-content');
+            $('#recommendation_table tbody').empty();
+
+            
+            $.ajax({
+                type: 'POST',
+                url: '/predict_whatif',
+                data: formData,
+                dataType: 'json',
+                success: function(response) {
+                    if (response.error) {
+                        $('#whatif_price').text("$ ERROR");
+                        $('#whatif_change_note').text(response.error);
+                        alert("Error What-If: " + response.error);
+                        return;
+                    }
+                    
+                    // --- Ambil Nilai Numerik dari Server (TETAP) ---
+                    const whatifPriceValue = parseFloat(response.estimated_price) || 0; 
+                    const initialBasePrice = parseFloat(response.base_price) || 0;     
+                    const oldValueServer = parseFloat(response.base_value_before_whatif) || 0; 
+                    const newValueServer = parseFloat(response.new_value) || 0;
+                    
+                    console.log("WHAT-IF SUCCESS: New Price = ", whatifPriceValue, ", Base Price = ", initialBasePrice);
+                    
+                    // --- Update Hasil Harga What-If (TETAP) ---
+                    $('#whatif_price').text(formatCurrency(whatifPriceValue));
+                    
+                    // --- Update Catatan Perubahan (TETAP) ---
+                    const changeNote = `Simulasi: **${response.selected_feature}** diubah dari ${formatCurrency(oldValueServer, false, false)} menjadi ${formatCurrency(newValueServer, false, false)}.`;
+                    $('#whatif_change_note').html(changeNote);
+                    
+                    // --- PENTING: Update currentFeatureValues dan Form Statis (TETAP) ---
+                    const featureToUpdate = response.selected_feature;
+                    currentFeatureValues[featureToUpdate] = newValueServer;
+                    $(`#${featureToUpdate}`).val(newValueServer);
+                    
+                    // 1. Update Plot Perbandingan Bokeh (Dihilangkan/Dikosongkan)
+                    // updateComparisonPlot(initialBasePrice, whatifPriceValue);
+                    
+                    // 2. Update Marker Scatter Plot Bokeh (Dihilangkan/Dikosongkan)
+                    // const grlivAreaWhatif = parseFloat(response.marker_x) || currentFeatureValues['GrLivArea']; 
+                    // updateScatterMarker(grlivAreaWhatif, whatifPriceValue, 'Estimasi What-If');
+
+                    // --- Update Tabel Rekomendasi (TETAP) ---
+                    const tableBody = $('#recommendation_table tbody');
+                    tableBody.empty();
+                    
+                    if (response.recommendations && response.recommendations.length > 0) {
+                        response.recommendations.forEach(rec => {
+                            tableBody.append(`
+                                <tr>
+                                    <td>${rec.feature}</td>
+                                    <td>${rec.perubahan_str}</td>
+                                    <td class="text-success fw-bold">${rec.increase_amount}</td>
+                                    <td>${rec.increase_percent}</td>
+                                </tr>
+                            `);
+                        });
+                    } else {
+                        tableBody.append(`<tr><td colspan="4" class="text-center text-muted">Tidak ada rekomendasi peningkatan harga yang signifikan.</td></tr>`);
+                    }
+                    
+                },
+                error: function(xhr, status, error) {
+                    $('#whatif_price').text("$ ERROR");
+                    $('#whatif_change_note').text("Gagal terhubung ke server What-If. (Pastikan server Flask berjalan).");
+                    console.error("AJAX Error /predict_whatif:", error, xhr.responseText);
+                }
+            });
+        });
+    });
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
