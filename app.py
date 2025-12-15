@@ -12,7 +12,7 @@ from bokeh.plotting import figure
 from bokeh.embed import components
 from bokeh.models import ColumnDataSource, HoverTool
 from bokeh.layouts import column
-from bokeh.models import Span # <--- Tambahkan Span untuk Garis Nol Residual Plot
+from bokeh.models import Span # Span untuk Garis Nol Residual Plot
 
 # Inisialisasi variabel dan fitur
 app = Flask(__name__)
@@ -36,9 +36,13 @@ fitur_kolom = fitur_penting
 FITUR_LENGKAP = []
 NILAI_DEFAULT = {}
 sample_data_df = None
-
 SHAP_EXPLAINER = None
 BASE_VALUE_SHAP = 0.0 # E[f(x)]
+
+# memuat aset dan model
+pipeline_lin = None
+pipeline_lgbm = None
+
 
 # Jika BASE_VALUE_SHAP adalah numpy.float64, ubah ke float standar:
 try:
@@ -48,17 +52,17 @@ except TypeError:
     pass
 
 # Metrik Model (Diambil dari Data UJI/Test Data) - STATIS
-metrik_model = {
-   'Linear Regression': {'R2': 0.8867, 'RMSE': 29473.87, 'MAE': 18287.70},
-    'LightGBM': {'R2': 0.8874, 'RMSE': 29393.12, 'MAE': 17255.12}
-}
+#metrik_model = {
+ #  'Linear Regression': {'R2': 0.8867, 'RMSE': 29473.87, 'MAE': 18287.70},
+  #  'LightGBM': {'R2': 0.8874, 'RMSE': 29393.12, 'MAE': 17255.12}
+#}
 
 # Data Feature Importance
-FEATURE_IMPORTANCE_DATA = {
-    'feature': fitur_penting,
+#FEATURE_IMPORTANCE_DATA = {
+ #   'feature': fitur_penting,
     # Nilai ini tetap dipertahankan untuk Plot Importance
-    'importance': [95.5, 85.2, 70.0, 65.5, 50.1, 45.3, 30.5, 25.0, 15.2, 10.0]
-}
+  #  'importance': [95.5, 85.2, 70.0, 65.5, 50.1, 45.3, 30.5, 25.0, 15.2, 10.0]
+#}
 
 # Rentang slider yang ditentukan (perlu disesuaikan dengan data riil Anda)
 RENTANG_FITUR = {
@@ -67,19 +71,11 @@ RENTANG_FITUR = {
     'OpenPorchSF': (0, 547), 'MasVnrArea': (0, 1600), 'BsmtUnfSF': (0, 2336),
     'LotFrontage': (21, 313)
 }
-# PERBAIKAN: Ganti '1stFlF' menjadi '1stFlrSF' di RENTANG_FITUR
-#if '1stFlF' in RENTANG_FITUR:
- #   RENTANG_FITUR['1stFlrSF'] = RENTANG_FITUR.pop('1stFlF')
-
-
-# memuat aset dan model
-pipeline_lin = None
-pipeline_lgbm = None
 
 #fungsi transformasi
 def get_transformed_feature_names(column_transformer):
     """
-    Mengekstrak nama fitur setelah melewati ColumnTransformer.
+    Mengekstrak nama fitur setelah melewati ColumnTransformer
     """
     
     # Coba metode get_feature_names_out 
@@ -126,7 +122,7 @@ try:
     # Muat data sample
     sample_data_df = pd.read_csv(sample_data)
 
-    # --- Inisialisasi SHAP Explainer ---
+    # Inisialisasi SHAP Explainer
     try:
         lgbm_model_only = pipeline_lgbm.named_steps['estimator']
         pipeline_transformer = pipeline_lgbm[:-1] # Mengambil semua langkah sebelum model akhir
@@ -409,11 +405,10 @@ def simulate_feature_impact():
         traceback.print_exc(file=sys.stderr)
         return jsonify({'error': 'Terjadi error internal server saat simulasi kurva dampak.'}), 500
 
-
-# --- FUNGSI SHAP BARU: create_shap_waterfall_plot ---
+# Fungsi plot SHAP
 def create_shap_waterfall_plot(shap_values, feature_names, base_value, predicted_price):
     """
-    Membuat SHAP Waterfall Plot kustom menggunakan Bokeh untuk satu prediksi.
+    Membuat SHAP Waterfall Plot kustom menggunakan Bokeh untuk satu prediksi
     """
     if shap_values is None or base_value is None or predicted_price is None:
         p = figure(height=350, sizing_mode="stretch_width", title="SHAP Plot (Data Tidak Valid)")
@@ -511,11 +506,8 @@ def create_shap_waterfall_plot(shap_values, feature_names, base_value, predicted
     p.yaxis.axis_label = "Fitur"
     
     return p
-# ---------------------------------------------
 
-
-# --- Fungsi Umum dan Pembantu (TETAP) ---
-
+# Fungsi Umum dan Pembantu 
 def buat_input_df_whatif(input_dict_hanya_penting):
     """
     Mengisi dictionary lengkap dengan nilai default, lalu menimpa dengan
@@ -751,170 +743,7 @@ def hitung_rekomendasi(current_input_dict):
 
     return rekomendasi_list
 
-
-# Fungsi plot feature importance
-def create_feature_importance_plot(data):
-    # Bar plot untuk Feature Importance
-    df = pd.DataFrame(data).sort_values(by='importance', ascending=True)
-    source = ColumnDataSource(df)
-
-
-    hover_imp = HoverTool(
-        tooltips=[
-            ("Fitur", "@feature"),
-            ("Kepentingan", "@importance%")
-        ]
-    )
-
-    p = figure(
-        y_range=df['feature'],
-        height=500,
-        sizing_mode="stretch_width",
-        title="Prioritas 10 Fitur Terpenting",
-        x_axis_label="Tingkat Kepentingan (%)",
-        tools = [hover_imp, "pan,wheel_zoom,box_zoom,reset,save"]
-    )
-
-    p.hbar(y='feature', right='importance', source=source, height=0.7, color="#d9534f")
-    return p
-    
-def create_residual_plot(df_sample, model, current_pred_x=None, current_pred_y=None):
-    """
-    Membuat Residual Plot dari data sampel global menggunakan model yang diberikan.
-    Memplot (Prediksi vs Residual) dan menambahkan marker untuk input saat ini (jika diberikan).
-    
-    current_pred_x: Harga Prediksi Model untuk Input Saat Ini
-    current_pred_y: Residual Rata-rata dari Sampel Terdekat (atau 0 jika tidak ada sampel terdekat/data aktual)
-    """
-    if df_sample is None or model is None or df_sample.empty or 'SalePrice' not in df_sample.columns:
-        # Kembalikan figure dummy jika data tidak valid
-        p = figure(height=350, sizing_mode="stretch_width", title="Residual Plot (Data Tidak Valid)",
-                     x_axis_label="Nilai Prediksi", y_axis_label="Residual")
-        p.text(x=[1], y=[0], text=['Data Tidak Tersedia'], alpha=0.5)
-        return p
-
-    try:
-        # 1. SIAPKAN DATAFRAME LENGKAP untuk Prediksi
-        data_for_prediction = pd.DataFrame([NILAI_DEFAULT.copy()] * len(df_sample), columns=FITUR_LENGKAP)
-        cols_to_copy = [col for col in FITUR_LENGKAP if col in df_sample.columns]
-        data_for_prediction.loc[:, cols_to_copy] = df_sample[cols_to_copy].values
-
-        # 2. Lakukan Prediksi
-        estimated_prices = model.predict(data_for_prediction)
-        estimated_prices = np.maximum(0, estimated_prices)
-        actual_prices = df_sample['SalePrice'].values
-
-        # 3. Hitung Residual
-        residual = actual_prices - estimated_prices
-
-        # 4. Buat ColumnDataSource
-        df_residual = pd.DataFrame({
-            'prediksi': estimated_prices,
-            'residual': residual,
-            'aktual': actual_prices
-        })
-        source = ColumnDataSource(df_residual)
-
-        # 5. Konfigurasi Plot
-        hover_res = HoverTool(
-            tooltips=[
-                ("Prediksi", "$@prediksi{0,0}"),
-                ("Aktual", "$@aktual{0,0}"),
-                ("Residual", "$@residual{0,0}")
-            ]
-        )
-        
-        # Tentukan rentang plot agar marker (current/what-if) tidak keluar dari batas
-        # Gabungkan titik data global dengan marker (jika ada) untuk menentukan rentang sumbu
-        all_x = estimated_prices
-        all_y = residual
-        
-        if current_pred_x is not None and current_pred_y is not None:
-             # Gunakan rentang yang mencakup prediksi global dan marker
-             # Pastikan current_pred_x dan current_pred_y adalah numerik (seharusnya sudah di route /predict)
-             all_x = np.concatenate([estimated_prices, np.array([current_pred_x])])
-             all_y = np.concatenate([residual, np.array([current_pred_y])])
-
-        # Amankan untuk kasus array kosong atau single element
-        # Tentukan batas berdasarkan data global + marker
-        x_min, x_max = all_x.min(), all_x.max()
-        y_min, y_max = all_y.min(), all_y.max()
-
-        # Tambahkan padding untuk estetika
-        x_range = (x_min - (x_max - x_min) * 0.1, x_max + (x_max - x_min) * 0.1)
-        y_range = (y_min - (y_max - y_min) * 0.1, y_max + (y_max - y_min) * 0.1)
-        
-        # Perbaiki rentang jika X atau Y hanya satu nilai atau sangat sempit
-        if x_range[1] - x_range[0] < 100: x_range = (x_range[0] - 5000, x_range[1] + 5000)
-        if y_range[1] - y_range[0] < 100: y_range = (y_range[0] - 5000, y_range[1] + 5000)
-
-
-        p = figure(
-            height=350,
-            sizing_mode="stretch_width",
-            x_range=x_range,
-            y_range=y_range,
-            title=f"Residual Plot Global (Model: {model.__class__.__name__})",
-            x_axis_label="Nilai Prediksi Properti",
-            y_axis_label="Residual (Aktual - Prediksi)",
-            tools=[hover_res, "pan,wheel_zoom,box_zoom,reset,save"]
-        )
-
-        # Tambahkan Garis Nol (Garis Merah Putus-putus)
-        zero_line = Span(location=0, dimension='width', line_color='red', line_dash='dashed', line_width=2) 
-        p.add_layout(zero_line)
-
-        # Plot Scatter (Residual vs Prediksi)
-        p.scatter(
-            x='prediksi',
-            y='residual',
-            source=source,
-            size=5,
-            alpha=0.6,
-            color="#3498db", # Biru (Global Sample)
-            legend_label="Data Sampel Global" # Tambahkan legend
-        )
-        
-        # --- PENAMBAHAN MARKER INPUT SAAT INI (Current/What-if) ---
-        if current_pred_x is not None and current_pred_y is not None:
-            # Gunakan harga prediksi (x) dan Residual Rata-rata dari Sampel Terdekat (y)
-            marker_source = ColumnDataSource(data={
-                'x': [current_pred_x],
-                'y': [current_pred_y],
-                'label': ['Estimasi Input Saat Ini'] # Label marker
-            })
-            
-            # Hover tool khusus untuk marker ini (jika diperlukan)
-            # Renderers harus ditambahkan di scatter agar hover tool bekerja
-            marker_renderer = p.scatter(
-                x='x',
-                y='y',
-                source=marker_source,
-                legend_label="Estimasi Input Saat Ini",
-                size=20,
-                marker="circle", # Bintang untuk menonjol
-                line_color="black",
-                fill_color="yellow", # Warna kontras (kuning)
-                alpha=0.9
-            )
-            
-            hover_marker = HoverTool(
-                tooltips=[
-                    ("Prediksi", f"$ {int(current_pred_x):,}"),
-                    ("Residual Rata-rata Lokal", f"$ {int(current_pred_y):,}")
-                ],
-                renderers=[marker_renderer]
-            )
-            p.add_tools(hover_marker)
-
-        p.legend.location = "bottom_left"
-        return p
-
-    except Exception as e:
-        print(f"Error saat membuat Residual Plot: {e}", file=sys.stderr)
-        traceback.print_exc(file=sys.stderr)
-        return figure(height=1, width=1, toolbar_location=None)
-    
+ 
 # Routing Flask
 @app.route('/', methods=['GET'])
 def index():
@@ -959,16 +788,6 @@ def index():
             # eval_initial.get('average_residual') SUDAH float karena perbaikan di fungsi tersebut
             marker_y_initial = eval_initial.get('average_residual', 0.0)
     
-    residual_plot = create_residual_plot(
-        sample_data_df, 
-        pipeline_lgbm, 
-        current_pred_x=marker_x_initial, # Kirim Prediksi Awal
-        current_pred_y=marker_y_initial # Kirim Residual Rata-rata Lokal Awal
-    )
-    
-    # 3. Buat Plot Feature Importance (TETAP)
-    importance_plot = create_feature_importance_plot(FEATURE_IMPORTANCE_DATA)
-
     # Placeholder untuk SHAP Plot saat load awal
     shap_plot_initial = figure(height=400, sizing_mode="stretch_width", title="SHAP Plot akan ditampilkan setelah prediksi pertama")
     script_shap_initial, div_shap_initial = components(shap_plot_initial)
@@ -979,13 +798,13 @@ def index():
     scatter = figure(height=1, width=1, toolbar_location=None, outline_line_color=None, min_border=0)
     comparison_plot = figure(height=1, width=1, toolbar_location=None, outline_line_color=None, min_border=0)
     
-    script_residual, div_residual = components(residual_plot) 
-    script_imp, div_imp = components(importance_plot)
+    #script_residual, div_residual = components(residual_plot) 
+    #script_imp, div_imp = components(importance_plot)
     script_scatter, div_scatter = components(scatter)
     script_comparison, div_comparison = components(comparison_plot)
 
     # Gabungkan semua script yang ada
-    full_script = script_residual + script_imp + script_scatter + script_comparison + script_shap_initial
+    full_script =  script_scatter + script_comparison + script_shap_initial
 
     # 5. Hitung metrik kinerja sampel awal (KINERJA GLOBAL)
     if sample_data_df is not None and not sample_data_df.empty:
@@ -1013,18 +832,18 @@ def index():
     return render_template(
         'dashboard.html',
         bokeh_script=full_script,
-        bokeh_div_residual=div_residual, 
-        bokeh_div_importance=div_imp,
+        #bokeh_div_residual=div_residual, 
+        #bokeh_div_importance=div_imp,
         bokeh_div_scatter=div_scatter, 
         bokeh_div_comparison=div_comparison,
         bokeh_div_shap=div_shap_initial,
         feature_columns=fitur_kolom, # Asumsi fitur_kolom didefinisikan
-        model_metrics=metrik_model,
+        #model_metrics=metrik_model,
         sample_evaluation=sample_evaluation_metrics,
         feature_ranges=RENTANG_FITUR,
         default_base_price=f"$ {int(base_price_initial):,}",
         base_value_shap_initial=float(BASE_VALUE_SHAP) # Kirim Base Value SHAP awal
-    )
+)
 
 @app.route('/predict', methods=['POST'])
 def predict():
@@ -1040,7 +859,6 @@ def predict():
     perbedaan_lin = {'average_diff': 'N/A (ERROR)', 'average_percent_error': 'N/A (ERROR)', 'average_residual': 0.0, 'count': 0}
 
     try:
-        # ... (Logika /predict) ...
         form_data = request.get_json() if request.is_json else request.form.to_dict()
         input_dict_for_base_df = {}
 
@@ -1068,7 +886,7 @@ def predict():
         price_lgbm = np.maximum(0, price_lgbm)
         price_lin = np.maximum(0, price_lin)
 
-        # --- PERUBAHAN KRITIS: Hitung Kinerja Lokal/Dinamis ---
+        # Hitung Kinerja Lokal/Dinamis ---
         avg_residual_lgbm = 0.0 # Default
         
         if sample_data_df is not None and not sample_data_df.empty:
@@ -1083,7 +901,7 @@ def predict():
                 # Ambil residual rata-rata yang sudah float
                 avg_residual_lgbm = perbedaan_lgbm.get('average_residual', 0.0) 
                 
-                # Tambahkan info jumlah sampel lokal yang ditemukan
+                ## Tambahkan info jumlah sampel lokal yang ditemukan
                 perbedaan_lgbm['count'] = len(df_relevan)
                 perbedaan_lin['count'] = len(df_relevan)
             else:
@@ -1097,17 +915,8 @@ def predict():
 
         best_model_name = 'LightGBM'
         
-        # 3. BUAT RESIDUAL PLOT BARU untuk Prediksi Base
-        new_residual_plot = create_residual_plot(
-            sample_data_df, 
-            pipeline_lgbm, 
-            current_pred_x=price_lgbm, 
-            current_pred_y=avg_residual_lgbm # Residual rata-rata lokal untuk base prediction
-        )
-        script_new_res, div_new_res = components(new_residual_plot)
 
-
-        # --- PENAMBAHAN KRITIS: Logika SHAP dan Rekomendasi (MODIFIKASI DI SINI) ---
+        # Logika SHAP dan Rekomendasi 
         try:
             # 1. Transformasi Data Input
             # Asumsi pipeline_transformer sudah didefinisikan (pipeline_lgbm[:-1])
@@ -1119,7 +928,7 @@ def predict():
                 # Jika tidak ada transformer (hanya model)
                 X_input_transformed = X_input
 
-            # KONVERSI KRITIS: Pastikan input SHAP adalah numpy array 2D
+            # Pastikan input SHAP adalah numpy array 2D
             if isinstance(X_input_transformed, pd.DataFrame):
                  X_input_for_shap = X_input_transformed.values
             elif isinstance(X_input_transformed, np.ndarray):
@@ -1160,7 +969,7 @@ def predict():
             # Ambil 10 indeks teratas, terlepas dari apakah nilainya > 1e-6 atau tidak.
             top_indices = sorted_indices[-10:]
             
-            # PERBAIKAN KRITIS: Cek apakah ada fitur yang memiliki kontribusi SHAP
+            # Cek apakah ada fitur yang memiliki kontribusi SHAP
             if len(top_indices) == 0:
                 print("Warning: SHAP values tidak memiliki dimensi. Menggunakan fallback plot.", file=sys.stderr)                
                 # Biarkan script_shap dan div_shap tetap pada nilai fallback di awal fungsi.
@@ -1199,14 +1008,14 @@ def predict():
         
 
         # Menggabungkan semua hasil
-        # PERHATIAN KRITIS: Pastikan semua nilai numerik dikonversi ke float/int PYTHON standar!
+        # Pastikan semua nilai numerik dikonversi ke float/int PYTHON standar
         result = {
             'lgbm_price': f"$ {int(price_lgbm):,}",
             'lin_reg_price': f"$ {int(price_lin):,}",
             'best_model_name': best_model_name,
 
             # Metrik Evaluasi Model (R2/RMSE/MAE dari Data Uji) - AKURASI STATIS
-            'model_evaluation': metrik_model,
+            #'model_evaluation': metrik_model,
 
             # Metrik Kinerja Sampel (MAE/% Error dari Sampel LOKAL) - KINERJA DINAMIS
             'sample_evaluation': {
@@ -1225,8 +1034,8 @@ def predict():
             },
             
             # Output Plot Residual Baru
-            'new_residual_script': script_new_res,
-            'new_residual_div': div_new_res,
+            #'new_residual_script': script_new_res,
+            #'new_residual_div': div_new_res,
             
             # Output Plot SHAP BARU
             'bokeh_div_shap': div_shap,
@@ -1325,15 +1134,10 @@ def predict_whatif():
                 print(f"Residual Rata-rata dari {len(df_relevan)} sampel terdekat (Y marker): {current_pred_y:,.0f}", file=sys.stdout)
                 
         # 7. BUAT RESIDUAL PLOT BARU DENGAN MARKER DINAMIS
-        new_residual_plot = create_residual_plot(
-            sample_data_df, 
-            pipeline_lgbm, 
-            current_pred_x=current_pred_x, # Prediksi What-If (X)
-            current_pred_y=current_pred_y # Residual Rata-rata Lokal (Y)
-        )
+
         
         # Dapatkan komponen Bokeh untuk plot baru
-        script_new_res, div_new_res = components(new_residual_plot)
+        #script_new_res, div_new_res = components(new_residual_plot)
         
         # 8. Hitung Rekomendasi
         rekomendasi = hitung_rekomendasi(fitur_input_dict_whatif)
@@ -1345,8 +1149,8 @@ def predict_whatif():
             'recommendations': rekomendasi,
             
             # OUTPUT TAMBAHAN UNTUK PEMBARUAN PLOT DI JS
-            'new_residual_script': script_new_res,
-            'new_residual_div': div_new_res,
+            #'new_residual_script': script_new_res,
+            #'new_residual_div': div_new_res,
             
             # Variabel untuk catatan/display di frontend
             'selected_feature': selected_feature,
@@ -1360,7 +1164,6 @@ def predict_whatif():
         error_msg = f"Gagal saat estimasi What-If: {type(e).__name__}: {str(e)}"
         traceback.print_exc(file=sys.stderr)
         return jsonify({'error': error_msg}), 500
-
 if __name__ == '__main__':
     # Pastikan file dashboard.html ada di folder 'templates'
     app.run(debug=True)
